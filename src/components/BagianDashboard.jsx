@@ -62,13 +62,14 @@ function Headline({ cycle, report, today, go, canSubmit, owed }) {
   const month = cycleMonthName(cycle);
   const agenda = RUNDOWN[collecting ? 0 : week - 1];
   const sent = Boolean(report?.submitted_at);
+  const hardOnly = sent && Boolean(report?.softfile_manual);
 
   let title;
   let text;
   let urgent = false;
   if (sent) {
     title = `Laporan ${month} sudah terkirim`;
-    text = `Softfile masuk ${formatTimestamp(report.submitted_at)}. ${
+    text = `${hardOnly ? `Hardfile diserahkan (dicentang admin ${formatTimestamp(report.submitted_at)}); softfile belum diinput.` : `Softfile masuk ${formatTimestamp(report.submitted_at)}.`} ${
       collecting ? `Sekarang laksanakan program kerja ${nextMonthLabel(cycle)} dan pastikan hardfile sudah diserahkan ke Staf Sekretaris Wakil Pengasuh.` : `Perbaikan isi masih bisa dikirim ulang sampai ${deadlineText(cycle)}.`
     }`;
   } else if (collecting) {
@@ -191,19 +192,22 @@ function HistoryItem({ r, open, department, isAdmin, today, onDownload, busy, on
   const st = reportState(r, r.cycle, today);
   const score = evalScore(r.evaluasi_program);
   const sent = Boolean(r.submitted_at);
+  // "Hardfile saja": dihitung sudah lapor (dicentang admin), tetapi isi softfile belum ada.
+  const hardOnly = sent && Boolean(r.softfile_manual);
   return (
     <details open={open} className="group border-b border-line last:border-b-0">
       <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-mist focus-visible:outline-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
         <div className="min-w-0">
           <p className="font-serif text-[16.5px] font-semibold text-ink">{cycleLabel(r.cycle)}</p>
           <p className="text-[12px] text-muted tabular-nums">
-            {sent ? `Masuk ${formatTimestamp(r.submitted_at)}` : r.cycle.status === 'aktif' ? 'Belum dikirim' : 'Tidak ada softfile'}
+            {hardOnly ? `Hardfile dicentang admin ${formatTimestamp(r.submitted_at)}` : sent ? `Masuk ${formatTimestamp(r.submitted_at)}` : r.cycle.status === 'aktif' ? 'Belum dikirim' : 'Tidak ada softfile'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {score != null && <Badge tone="brand" icon={ListChecks}>Evaluasi {score}%</Badge>}
           {r.catatan_admin && <Badge tone="navy" icon={MessageSquare}>Catatan admin</Badge>}
           {r.direvisi_admin_at && <Badge tone="muted" icon={Pencil}>Direvisi admin</Badge>}
+          {hardOnly && <Badge tone="muted">Hardfile saja</Badge>}
           <Badge tone={STATE_META[st].tone}>{STATE_META[st].label}</Badge>
           <ChevronDown className="size-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
         </div>
@@ -219,6 +223,8 @@ function HistoryItem({ r, open, department, isAdmin, today, onDownload, busy, on
 
         {!sent ? (
           <p className="text-[13.5px] text-muted">Laporan bulan ini belum dikirim lewat portal.</p>
+        ) : hardOnly ? (
+          <p className="text-[13.5px] text-muted">Hardfile sudah diserahkan dan dicentang admin; isi softfile belum diinput lewat portal.</p>
         ) : (
           <div className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-2">
             {r.evaluasi_program?.length > 0 && (
@@ -300,12 +306,14 @@ function HistoryItem({ r, open, department, isAdmin, today, onDownload, busy, on
 
         {sent && (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" icon={Download} busy={busy} onClick={() => onDownload(r)}>
-              Unduh berkas Word resmi
-            </Button>
+            {!hardOnly && (
+              <Button size="sm" icon={Download} busy={busy} onClick={() => onDownload(r)}>
+                Unduh berkas Word resmi
+              </Button>
+            )}
             {isAdmin && onRevise && (
               <Button size="sm" variant="primary" icon={FileEdit} onClick={() => onRevise(r)}>
-                Revisi / rapikan laporan
+                {hardOnly ? 'Isi laporan' : 'Revisi / rapikan laporan'}
               </Button>
             )}
           </div>
@@ -420,12 +428,14 @@ export default function BagianDashboard({ go }) {
 
   const stats = useMemo(() => {
     const submitted = reports.filter((r) => r.submitted_at);
+    // Isi laporan (program, evaluasi, kendala) hanya dari softfile; "hardfile saja" tidak berisi.
+    const withContent = submitted.filter((r) => !r.softfile_manual);
     const due = reports.filter((r) => r.submitted_at || today > r.cycle.deadline_date);
     const onTime = submitted.filter((r) => isoOfTimestamp(r.submitted_at) <= r.cycle.deadline_date);
-    const evals = submitted.flatMap((r) => r.evaluasi_program || []);
-    const programs = submitted.flatMap((r) => r.programs || []);
+    const evals = withContent.flatMap((r) => r.evaluasi_program || []);
+    const programs = withContent.flatMap((r) => r.programs || []);
     const recurring = new Map();
-    for (const r of submitted) {
+    for (const r of withContent) {
       for (const k of r.kendala || []) {
         const key = k.kategori || 'lainnya';
         const e = recurring.get(key) || { key, months: new Set(), latest: null };
@@ -436,6 +446,7 @@ export default function BagianDashboard({ go }) {
     }
     return {
       submitted,
+      withContent,
       due,
       onTime,
       evalPct: evalScore(evals),
@@ -443,7 +454,7 @@ export default function BagianDashboard({ go }) {
       programs,
       highlight: programs.filter((p) => p.kategori === 'unggulan' || p.kategori === 'inovasi').length,
       recurring: [...recurring.values()].filter((e) => e.months.size >= 2).sort((a, b) => b.months.size - a.months.size),
-      latest: submitted[0] || null,
+      latest: withContent[0] || null,
     };
   }, [reports, today]);
 
@@ -615,7 +626,7 @@ export default function BagianDashboard({ go }) {
                 <div className="mt-4 border-t border-line pt-3">
                   <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">Program belum terlaksana</p>
                   {(() => {
-                    const pending = stats.submitted.flatMap((r) => (r.evaluasi_program || []).filter((x) => x.status !== 'terlaksana').map((x) => ({ ...x, cycle: r.cycle })));
+                    const pending = stats.withContent.flatMap((r) => (r.evaluasi_program || []).filter((x) => x.status !== 'terlaksana').map((x) => ({ ...x, cycle: r.cycle })));
                     return pending.length ? (
                       <ul className="mt-2 flex flex-col gap-1.5 text-[13px] text-ink">
                         {pending.slice(0, 5).map((x, i) => (
