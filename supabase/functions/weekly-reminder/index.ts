@@ -139,7 +139,10 @@ Deno.serve(async (req) => {
     db.from('monthly_reports').select('department_id,submitted_at').eq('cycle_id', cycle.id),
     db.from('monthly_cycles').select('*').eq('hijri_month', prev.month).eq('hijri_year', prev.year).maybeSingle(),
   ]);
-  if (deptRes.error) return json({ error: deptRes.error.message }, 500);
+  // Galat kueri laporan tidak boleh dianggap "belum lapor" (antrean akan keliru).
+  for (const r of [deptRes, repRes, prevCycleRes]) {
+    if (r.error) return json({ error: r.error.message }, 500);
+  }
 
   const departments = (deptRes.data ?? []) as Dept[];
   const reportByDept = new Map((repRes.data ?? []).map((r) => [r.department_id, r]));
@@ -148,10 +151,11 @@ Deno.serve(async (req) => {
   const prevReportByDept = new Map();
   const targetsByDept = new Map();
   if (prevCycle) {
-    const { data: prevReports } = await db
+    const { data: prevReports, error: pErr } = await db
       .from('monthly_reports')
       .select('department_id,submitted_at,priority_programs(judul,kategori,target,urutan)')
       .eq('cycle_id', prevCycle.id);
+    if (pErr) return json({ error: pErr.message }, 500);
     for (const r of prevReports ?? []) {
       prevReportByDept.set(r.department_id, r);
       const progs = [...(r.priority_programs ?? [])].sort((a, b) => a.urutan - b.urutan);
