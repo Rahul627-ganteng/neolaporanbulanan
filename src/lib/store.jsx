@@ -134,9 +134,20 @@ export function StoreProvider({ children }) {
   // saat siklus tampilan berubah, pastikan laporan siklus itu & sebelumnya termuat
   useEffect(() => {
     if (!adapter || !viewCycle) return;
-    loadReports(adapter, viewCycle.id);
-    if (prevCycle) loadReports(adapter, prevCycle.id);
-    adapter.loadQueue(viewCycle.id).then(setQueue).catch(() => setQueue([]));
+    // Respons bulan yang sudah ditinggalkan (ganti bulan cepat) tidak boleh menimpa antrean
+    // bulan yang sedang dilihat; galat muat laporan ditampilkan, bukan diam (semua tampak "belum").
+    let stale = false;
+    loadReports(adapter, viewCycle.id).catch((e) => {
+      if (!stale) notify(`Laporan bulan ini gagal dimuat: ${e.message || e}`, 'error');
+    });
+    if (prevCycle) loadReports(adapter, prevCycle.id).catch(() => {});
+    adapter
+      .loadQueue(viewCycle.id)
+      .then((q) => !stale && setQueue(q))
+      .catch(() => !stale && setQueue([]));
+    return () => {
+      stale = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adapter, viewCycle?.id, prevCycle?.id]);
 
