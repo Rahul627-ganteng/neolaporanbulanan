@@ -1,16 +1,19 @@
 // Merapikan isi laporan: spasi, penomoran ketikan sendiri, huruf besar di awal,
 // tanda baca, butir kosong/ganda, dan butir yang ditempel beberapa baris sekaligus.
 
-const MARKER = /^\s*(?:\(?\d{1,2}[.)]|\(?[a-z][.)]|[-–—•*·▪●◦>]+)\s+/i;
+// Huruf penomoran: "a." (huruf kecil) atau "a)" / "(A)". "M. Ridwan" / "K. H. …" adalah inisial, bukan penomoran.
+const MARKER = /^\s*(?:\(?\d{1,2}[.)]|\(?[A-Za-z]\)|[a-z]\.|[-–—•*·▪●◦>]+)\s+/;
+// Nama orang: hanya angka & bullet yang dibuang; huruf diikuti titik selalu inisial.
+const NAME_MARKER = /^\s*(?:\(?\d{1,2}[.)]|[-–—•*·▪●◦>]+)\s+/;
 
 /** Rapikan satu baris (tanpa menambah titik). */
-export function tidyLine(s) {
+export function tidyLine(s, marker = MARKER) {
   let t = String(s ?? '')
     .replace(/ /g, ' ')
     .replace(/[ \t]+/g, ' ')
     .trim();
   // Penomoran/bullet yang diketik sendiri (daftar sudah bernomor otomatis).
-  for (let i = 0; i < 2 && MARKER.test(t); i++) t = t.replace(MARKER, '');
+  for (let i = 0; i < 2 && marker.test(t); i++) t = t.replace(marker, '');
   t = t
     .replace(/\s+([,.;:!?])/g, '$1') // spasi sebelum tanda baca
     .replace(/([,;:])(?=[A-Za-z])/g, '$1 ') // spasi sesudah koma/titik koma
@@ -31,7 +34,7 @@ export function tidySentence(s) {
 
 /** Rapikan nama orang: spasi & huruf besar di awal kata yang diketik kecil semua. */
 export function tidyName(s) {
-  return tidyLine(s).replace(/(^|[\s.(])([a-z])([a-z']*)/g, (m, a, b, c) => a + b.toUpperCase() + c);
+  return tidyLine(s, NAME_MARKER).replace(/(^|[\s.(])([a-z])([a-z']*)/g, (m, a, b, c) => a + b.toUpperCase() + c);
 }
 
 /** Rapikan judul (program kerja): tanpa titik di akhir. */
