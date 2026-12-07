@@ -227,8 +227,9 @@ export default function Rundown() {
                 <tbody className="divide-y divide-line">
                   {rows.map((d) => {
                     const rep = reportByDept.get(d.id);
-                    // Status mengikuti laporan yang ditagih (Minggu 1 = bulan lalu), sama dengan saringan.
-                    const st = sel === 1 && billed ? reportState(billedMap.get(d.id), billed, today) : reportState(rep, viewCycle, today);
+                    // Status & lencana "hardfile saja" mengikuti laporan yang ditagih (Minggu 1 = bulan lalu), sama dengan saringan.
+                    const billedRep = sel === 1 && billed ? billedMap.get(d.id) : rep;
+                    const st = sel === 1 && billed ? reportState(billedRep, billed, today) : reportState(rep, viewCycle, today);
                     const qd = queue.find((x) => x.department_id === d.id && x.week === sel && x.target_role === role);
                     return (
                       <tr key={d.id} className="align-middle">
@@ -243,7 +244,7 @@ export default function Rundown() {
                         </td>
                         <td className="px-2 py-2.5">
                           <Badge tone={STATE_META[st].tone}>{STATE_META[st].label}</Badge>
-                          {rep?.softfile_manual && <span className="mt-1 block text-[11.5px] font-semibold text-muted">hardfile saja</span>}
+                          {billedRep?.softfile_manual && <span className="mt-1 block text-[11.5px] font-semibold text-muted">hardfile saja</span>}
                         </td>
                         {STAGES.map((s) => {
                           const on = Boolean(rep?.[s.key]);
