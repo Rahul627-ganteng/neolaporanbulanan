@@ -30,6 +30,9 @@ const LINE = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
 const BOX = { top: LINE, bottom: LINE, left: LINE, right: LINE };
 
 const run = (text, opts = {}) => new TextRun({ text, font: FONT, size: 24, ...opts });
+// Isian textarea bisa berisi beberapa baris; Word mengabaikan "\n" di dalam teks, jadi pecah jadi baris baru.
+const lines = (text, opts = {}) =>
+  String(text ?? '').split(/\r?\n/).map((ln, i) => run(ln, i ? { ...opts, break: 1 } : opts));
 
 const para = (children, opts = {}) =>
   new Paragraph({
@@ -166,14 +169,14 @@ export function buildReportDocument({ report, department, cycle, period }) {
     }),
     metaTable(cycle, department.nama),
     spacer(200),
-    sectionBox('HASIL USAHA', numbered(report.hasil_usaha || [], (t) => [run(t)])),
+    sectionBox('HASIL USAHA', numbered(report.hasil_usaha || [], (t) => lines(t))),
     spacer(120),
     sectionBox(
       'KENDALA-KENDALA',
-      numbered(kendala, (k) => [run(k.teks), run(`  (${kendalaCategory(k.kategori).label})`, { italics: true, size: 20, color: '555555' })])
+      numbered(kendala, (k) => [...lines(k.teks), run(`  (${kendalaCategory(k.kategori).label})`, { italics: true, size: 20, color: '555555' })])
     ),
     spacer(120),
-    sectionBox('SOLUSI DARI KENDALA', numbered(report.solusi || [], (t) => [run(t)])),
+    sectionBox('SOLUSI DARI KENDALA', numbered(report.solusi || [], (t) => lines(t))),
     spacer(120),
     sectionBox(`PROGRAM KERJA SATU BULAN KE DEPAN (${nextMonthLabel(cycle).toUpperCase()})`, numbered(programs, (p) => {
       const cat = programCategory(p.kategori);
