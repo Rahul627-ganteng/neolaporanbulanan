@@ -152,10 +152,17 @@ function EditModal({ dept, onClose }) {
       actions.notify('Nomor WA tidak valid. Gunakan format 08xx atau 628xx.', 'error');
       return;
     }
+    // Periksa kode sebelum menyimpan data bagian, agar data tidak tersimpan separuh
+    // (bagian tersimpan lalu kode ditolak RPC karena kurang dari 6 karakter).
+    const kode = code.trim();
+    if (code && kode.length < 6) {
+      actions.notify('Kode akses minimal 6 karakter (atau kosongkan bila tidak diubah).', 'error');
+      return;
+    }
     setBusy(true);
     try {
       await actions.saveDepartment(d);
-      if (code) await actions.setAccessCode(d.id, code);
+      if (kode) await actions.setAccessCode(d.id, kode);
       onClose();
     } catch {
       /* toast tampil */
@@ -236,7 +243,9 @@ export default function Departments({ go }) {
     const n = q.trim().toLowerCase();
     return departments.filter((d) => !n || [d.nama, d.ketua_nama, d.sekretaris_nama, d.pembimbing_nama].join(' ').toLowerCase().includes(n));
   }, [departments, q]);
-  const filled = departments.filter((d) => d.ketua_wa && d.sekretaris_wa).length;
+  // Bagian nonaktif tidak ikut dihitung: tidak dikirimi pengingat dan tidak wajib lapor.
+  const activeDepts = departments.filter((d) => d.is_active !== false);
+  const filled = activeDepts.filter((d) => d.ketua_wa && d.sekretaris_wa).length;
   const noCode = departments.filter((d) => d.is_active !== false && !d.has_access_code).length;
 
   return (
@@ -246,7 +255,7 @@ export default function Departments({ go }) {
           Nomor WA sengaja dikosongkan. Isi dengan data asli di versi produksi; tombol pengingat akan memakai nomor tersebut.
         </Callout>
       )}
-      {(noCode > 0 || filled < departments.length) && (
+      {(noCode > 0 || filled < activeDepts.length) && (
         <Callout tone="warn" title="Lengkapi agar laporan & pengingat berjalan">
           <ul className="list-disc pl-4">
             {noCode > 0 && (
@@ -257,9 +266,9 @@ export default function Departments({ go }) {
                 <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setCodesOpen(true)}>Buat kode sekarang</button>
               </li>
             )}
-            {filled < departments.length && (
+            {filled < activeDepts.length && (
               <li>
-                {departments.length - filled} bagian belum lengkap nomor WA Ketua/Sekretaris.{' '}
+                {activeDepts.length - filled} bagian aktif belum lengkap nomor WA Ketua/Sekretaris.{' '}
                 <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setImportOpen(true)}>Impor dari spreadsheet</button>
               </li>
             )}
@@ -283,7 +292,7 @@ export default function Departments({ go }) {
         </Button>
       </div>
       <Panel
-        eyebrow={`${departments.length} bagian · ${filled} lengkap dengan nomor WA`}
+        eyebrow={`${departments.length} bagian${activeDepts.length < departments.length ? ` (${activeDepts.length} aktif)` : ''} · ${filled} aktif lengkap dengan nomor WA`}
         title="Data master bagian Sektor Guru KMI"
         bodyClass="p-0"
         actions={
