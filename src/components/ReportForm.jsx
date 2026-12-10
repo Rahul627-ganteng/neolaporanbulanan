@@ -113,7 +113,8 @@ export default function ReportForm({ go }) {
   // dan bulan lain yang masih tertunggak (susulan, tercatat terlambat). Admin: semua.
   const openCycles = useMemo(() => {
     if (isAdmin) return cycles;
-    const archived = cycles.filter((c) => c.status === 'arsip').sort((a, b) => b.start_date.localeCompare(a.start_date));
+    // Bulan yang hanya disiapkan (belum pernah aktif) bukan "bulan sebelumnya".
+    const archived = cycles.filter((c) => c.status === 'arsip' && c.activated_at).sort((a, b) => b.start_date.localeCompare(a.start_date));
     const owed = new Set(outList.map((o) => o.cycle_id));
     return cycles.filter((c) => c.status === 'aktif' || c.id === archived[0]?.id || owed.has(c.id));
   }, [cycles, isAdmin, outList]);
@@ -409,7 +410,7 @@ export default function ReportForm({ go }) {
                   {openCycles.map((c) => (
                     <option key={c.id} value={c.id}>
                       {cycleLabel(c)}
-                      {c.input_closed_at ? ' · hanya admin' : c.status === 'arsip' ? (today > c.deadline_date ? ' · terlambat' : ' · bulan lalu') : !isInputOpen(c, today) ? ' · belum dibuka' : ''}
+                      {c.input_closed_at ? ' · hanya admin' : c.status === 'arsip' && !c.activated_at ? ' · belum aktif' : c.status === 'arsip' ? (today > c.deadline_date ? ' · terlambat' : ' · bulan lalu') : !isInputOpen(c, today) ? ' · belum dibuka' : ''}
                     </option>
                   ))}
                 </Select>
