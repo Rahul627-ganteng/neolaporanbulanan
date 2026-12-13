@@ -353,7 +353,13 @@ export function StoreProvider({ children }) {
       if (token) await adapter.departmentLogout(token).catch(() => {});
     }, 'Anda telah keluar dari akun bagian.'),
     bagianSetup: (profile, newCode) => run(async () => {
-      const out = await adapter.departmentSetup(bagian?.token, profile, newCode);
+      let out;
+      try {
+        out = await adapter.departmentSetup(bagian?.token, profile, newCode);
+      } catch (e) {
+        if (isExpiredSessionError(e)) dropBagian(); // sesi dicabut/kedaluwarsa → kembali ke layar masuk
+        throw e;
+      }
       const s = { ...bagian, perlu_setup: false, kode_bersama: false };
       saveBagianSession(s, bagian?.remember !== false); // tetap di tempat semula (tidak diingat → sessionStorage)
       setBagian(s);
