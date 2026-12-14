@@ -82,14 +82,17 @@ Deno.serve(async (req) => {
     .from('monthly_cycles').select('*').eq('status', 'aktif').maybeSingle();
   if (aErr) return json({ error: aErr.message }, 500);
   let opened: string | null = null;
-  const { data: latest } = await db
+  const { data: latest, error: lErr } = await db
     .from('monthly_cycles').select('*')
     .order('hijri_year', { ascending: false }).order('hijri_month', { ascending: false })
     .limit(1).maybeSingle();
-  const { data: latestActivated } = await db
+  const { data: latestActivated, error: laErr } = await db
     .from('monthly_cycles').select('*').not('activated_at', 'is', null)
     .order('hijri_year', { ascending: false }).order('hijri_month', { ascending: false })
     .limit(1).maybeSingle();
+  // Galat di sini membuat patokan jatuh ke bulan aktif (bisa bulan lama yang
+  // diaktifkan kembali) sehingga bulan baru terbuka sebelum tenggatnya.
+  if (lErr || laErr) return json({ error: (lErr ?? laErr)!.message }, 500);
   const plan = planCycleRollover({ active: active0, latest, latestActivated, today });
   if (plan) {
     const { error: oErr } = await db.rpc('open_cycle_auto', {

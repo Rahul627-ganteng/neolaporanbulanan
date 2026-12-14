@@ -91,7 +91,8 @@ Deno.serve(async (req) => {
     }
 
     if (body.action === 'reset') {
-      const { data: listed } = await db.from('app_admin_emails').select('email').eq('email', email).maybeSingle();
+      const { data: listed, error: lErr } = await db.from('app_admin_emails').select('email').eq('email', email).maybeSingle();
+      if (lErr) throw lErr;
       if (!listed) return json({ error: 'Email ini tidak terdaftar sebagai admin' }, 404);
       const user = await findUserByEmail(db, email);
       if (!user) return json({ error: 'Akun untuk email ini belum ada' }, 404);
