@@ -27,7 +27,21 @@ export function StoreProvider({ children }) {
   const [loadError, setLoadError] = useState('');
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
-  const today = useMemo(() => todayIso(), []);
+  // Tanggal hari ini (WIB) ikut berganti bila halaman dibiarkan terbuka melewati tengah malam
+  // (status tepat/terlambat, input dibuka tanggal 20, minggu aktif).
+  const [today, setToday] = useState(() => todayIso());
+  useEffect(() => {
+    const tick = () => setToday((t) => {
+      const now = todayIso();
+      return now === t ? t : now;
+    });
+    const id = setInterval(tick, 60 * 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, []);
 
   const notify = useCallback((message, tone = 'ok') => {
     clearTimeout(toastTimer.current);
@@ -408,8 +422,11 @@ export function StoreProvider({ children }) {
       await loadDepartmentData(report.department_id, true);
     }, catatan.trim() ? 'Catatan untuk bagian tersimpan.' : 'Catatan dihapus.'),
     setSoftfileManual: (report, on) => run(async () => {
-      await adapter.setSoftfileManual(report.id, on);
-      await reloadCycle(report.cycle_id);
+      try {
+        await adapter.setSoftfileManual(report.id, on);
+      } finally {
+        await reloadCycle(report.cycle_id).catch(() => {});
+      }
     }, on ? 'Softfile dicentang admin: bagian ini dihitung sudah lapor (hardfile).' : 'Centang softfile dibatalkan; bagian kembali belum lapor.'),
     setStage: (report, key, on) => run(async () => {
       await adapter.setStage(report.id, key, on);

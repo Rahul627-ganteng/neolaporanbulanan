@@ -181,7 +181,9 @@ export function createSupabaseAdapter() {
         .from('monthly_reports')
         .update(on ? { submitted_at: new Date().toISOString(), status: 'terkirim', softfile_manual: true } : { submitted_at: null, status: 'belum_lapor', softfile_manual: false })
         .eq('id', reportId);
-      must(await (on ? q.is('submitted_at', null) : q.eq('softfile_manual', true)));
+      const rows = must(await (on ? q.is('submitted_at', null) : q.eq('softfile_manual', true)).select('id'));
+      // Tidak ada baris yang cocok: laporan sudah terkirim (softfile) atau centang sudah berubah.
+      if (!rows?.length) throw new Error(on ? 'Laporan ini sudah terkirim; data dimuat ulang.' : 'Centang softfile sudah tidak ada (laporan diinput bagian); data dimuat ulang.');
     },
     async setStage(reportId, key, on) {
       must(await sb.from('monthly_reports').update({ [key]: on ? new Date().toISOString() : null }).eq('id', reportId));
