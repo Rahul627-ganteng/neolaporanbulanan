@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createAdapter } from './data/index.js';
-import { computeWeek, prevHijriMonth } from './constants.js';
+import { computeWeek, pendingReminders, prevHijriMonth } from './constants.js';
 import { todayIso } from './hijri.js';
 import { clearBagianSession, isExpiredSessionError, loadBagianSession, saveBagianSession } from './bagian-session.js';
 
@@ -175,6 +175,10 @@ export function StoreProvider({ children }) {
   );
   const departments = useMemo(() => [...base.departments].sort((a, b) => a.no - b.no), [base.departments]);
   const activeDepartments = useMemo(() => departments.filter((d) => d.is_active !== false), [departments]);
+  const pendingQueue = useMemo(
+    () => pendingReminders({ queue, departments, reportByDept, prevReportByDept }),
+    [queue, departments, reportByDept, prevReportByDept]
+  );
   const week = computeWeek(viewCycle, today);
   // Mode Demo selalu admin; saat mencoba akun bagian, tampilan berubah menjadi tampilan bagian.
   const isAdmin = Boolean(session?.isAdmin) && !(adapter?.mode === 'demo' && bagian);
@@ -499,7 +503,7 @@ export function StoreProvider({ children }) {
     ),
     periods: base.periods, cycles, departments, activeDepartments,
     activeCycle, viewCycle, prevCycle, period, activePeriod, prevOf,
-    reports, prevReports, reportByDept, prevReportByDept, targetsByDept, reportsByCycle, queue, week,
+    reports, prevReports, reportByDept, prevReportByDept, targetsByDept, reportsByCycle, queue, pendingQueue, week,
     loadReports: (id) => loadReports(adapter, id),
     actions,
   };

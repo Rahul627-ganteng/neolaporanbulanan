@@ -128,8 +128,8 @@ function WeekPips({ week }) {
 }
 
 function PeriodBar({ tab, go, tabs, onLogin, onOpenCycle }) {
-  const { cycles, viewCycle, period, week, today, actions, isAdmin, mode, session, queue, bagian } = useStore();
-  const pending = queue.filter((q) => q.status === 'pending').length;
+  const { cycles, viewCycle, period, week, today, actions, isAdmin, mode, session, pendingQueue, bagian } = useStore();
+  const pending = pendingQueue.length;
   const collecting = inCollectionWindow(viewCycle, today) && !viewCycle?.active_week;
   const left = viewCycle ? daysBetween(today, viewCycle.deadline_date) : 0;
   return (

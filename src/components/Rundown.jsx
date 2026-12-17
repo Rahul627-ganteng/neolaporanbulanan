@@ -99,7 +99,7 @@ export function SendReminderModal({ item, onClose }) {
 
 export default function Rundown() {
   const {
-    viewCycle, prevCycle, week, activeDepartments, reportByDept, prevReportByDept, targetsByDept, queue, today, actions, mode,
+    viewCycle, prevCycle, week, activeDepartments, reportByDept, prevReportByDept, targetsByDept, queue, pendingQueue, today, actions, mode,
   } = useStore();
   const [sel, setSel] = useState(week);
   const [role, setRole] = useState('ketua');
@@ -124,13 +124,21 @@ export default function Rundown() {
     });
   }, [activeDepartments, billedMap, scope, policy, q, billPrevClosed]);
 
-  const messageFor = (d, r) =>
+  const submittedFor = (id, w) => Boolean((w === 1 ? prevReportByDept : reportByDept).get(id)?.submitted_at);
+  const messageFor = (d, r, w = sel) =>
     buildReminderMessage({
-      week: sel, role: r, department: d, cycle: viewCycle, reportCycle: billed || viewCycle,
-      reportSubmitted: Boolean(billedMap.get(d.id)?.submitted_at), programs: targetsByDept.get(d.id) || [], portalUrl: PORTAL_URL,
+      week: w, role: r, department: d, cycle: viewCycle, reportCycle: (w === 1 && prevCycle) || viewCycle,
+      reportSubmitted: submittedFor(d.id, w), programs: targetsByDept.get(d.id) || [], portalUrl: PORTAL_URL,
       prevCycle,
-      prevPending: sel >= 2 && prevReportBlocks(prevCycle, prevReportByDept.get(d.id), today),
+      prevPending: w >= 2 && prevReportBlocks(prevCycle, prevReportByDept.get(d.id), today),
     });
+  // Pesan & nomor di antrean disimpan saat antrean disusun; sebelum dikirim disusun ulang
+  // menurut keadaan sekarang (laporan bisa sudah masuk, nomor WA bisa sudah diganti).
+  const refreshed = (it) => {
+    const d = activeDepartments.find((x) => x.id === it.department_id);
+    if (!d) return it;
+    return { ...it, phone: (it.target_role === 'ketua' ? d.ketua_wa : d.sekretaris_wa) || it.phone, message: messageFor(d, it.target_role, it.week) };
+  };
 
   const prepareQueue = async () => {
     setBusy('queue');
@@ -149,7 +157,10 @@ export default function Rundown() {
     }
   };
 
-  const pending = queue.filter((x) => x.status === 'pending').sort((a, b) => a.week - b.week);
+  const waiting = queue.filter((x) => x.status === 'pending');
+  // Tidak perlu diingatkan lagi: laporan yang ditagih sudah masuk, atau bagian kini nonaktif.
+  const pending = [...pendingQueue].sort((a, b) => a.week - b.week);
+  const settledCount = waiting.length - pending.length;
   const sentCount = queue.filter((x) => x.status === 'sent').length;
   const deptName = (id) => activeDepartments.find((d) => d.id === id)?.nama || '—';
 
@@ -272,7 +283,7 @@ export default function Rundown() {
                               size="sm"
                               variant="wa"
                               icon={MessageCircle}
-                              onClick={() => setSending(qd && qd.status !== 'sent' ? qd : { department_id: d.id, week: sel, target_role: role, phone: role === 'ketua' ? d.ketua_wa : d.sekretaris_wa, message: messageFor(d, role) })}
+                              onClick={() => setSending(qd && qd.status !== 'sent' ? refreshed(qd) : { department_id: d.id, week: sel, target_role: role, phone: role === 'ketua' ? d.ketua_wa : d.sekretaris_wa, message: messageFor(d, role) })}
                             >
                               WA
                             </Button>
@@ -307,6 +318,7 @@ export default function Rundown() {
                 ? 'pg_cron mengisi antrean ini otomatis setiap pergantian minggu pukul 06.05 WIB.'
                 : 'Di produksi, pg_cron mengisi antrean ini otomatis setiap pergantian minggu pukul 06.05 WIB.'}
             </p>
+            {settledCount > 0 && <p>{settledCount} pengingat disembunyikan karena laporannya sudah masuk atau bagiannya nonaktif.</p>}
             <div className="flex flex-wrap gap-2">
               {actions.runCron && (
                 <Button size="sm" icon={Zap} busy={busy === 'cron'} onClick={async () => {
@@ -319,7 +331,7 @@ export default function Rundown() {
                   Jalankan Edge Function
                 </Button>
               )}
-              {pending.length > 0 && (
+              {waiting.length > 0 && (
                 <Button size="sm" variant="ghost" onClick={actions.clearQueue}>Kosongkan yang belum terkirim</Button>
               )}
             </div>
@@ -339,7 +351,7 @@ export default function Rundown() {
                   </div>
                   <div className="flex shrink-0 gap-1">
                     <Button size="sm" variant="ghost" icon={SkipForward} aria-label="Lewati" title="Lewati" onClick={() => actions.setQueueStatus(it.id, 'skipped')} />
-                    <Button size="sm" variant="wa" icon={MessageCircle} onClick={() => setSending(it)}>Tinjau</Button>
+                    <Button size="sm" variant="wa" icon={MessageCircle} onClick={() => setSending(refreshed(it))}>Tinjau</Button>
                   </div>
                 </li>
               ))}

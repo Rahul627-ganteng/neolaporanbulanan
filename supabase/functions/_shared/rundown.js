@@ -379,6 +379,21 @@ export function planReminderQueue({
   return items;
 }
 
+/**
+ * Antrean "pending" yang masih perlu dikirim: bagian masih aktif dan, untuk minggu yang
+ * hanya menagih bagian belum lapor (1 & 4), laporan yang ditagih memang belum masuk.
+ */
+export function pendingReminders({ queue, departments, reportByDept, prevReportByDept }) {
+  const active = new Set(departments.filter((d) => d.is_active !== false).map((d) => d.id));
+  return queue.filter((x) => {
+    if (x.status !== 'pending' || !active.has(x.department_id)) return false;
+    const policy = REMINDER_POLICY[x.week];
+    if (policy?.scope !== 'belum') return true;
+    const reports = policy.reportCycle === 'prev' ? prevReportByDept : reportByDept;
+    return !reports?.get(x.department_id)?.submitted_at;
+  });
+}
+
 /** Pesan WA berisi kode akses untuk Sekretaris Bagian. */
 export function buildAccessCodeMessage({ department, code, portalUrl = '', cycle = null }) {
   const lines = [
