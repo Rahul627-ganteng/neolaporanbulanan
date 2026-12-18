@@ -29,10 +29,13 @@ const TABLE_NO_BORDERS = { ...NO_BORDERS, insideHorizontal: NONE, insideVertical
 const LINE = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
 const BOX = { top: LINE, bottom: LINE, left: LINE, right: LINE };
 
-const run = (text, opts = {}) => new TextRun({ text, font: FONT, size: 24, ...opts });
+// Karakter kontrol (ikut tertempel dari PDF/Word) tidak sah di XML dan membuat Word menolak membuka berkas.
+// eslint-disable-next-line no-control-regex
+const safe = (text) => String(text ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
+const run = (text, opts = {}) => new TextRun({ text: safe(text), font: FONT, size: 24, ...opts });
 // Isian textarea bisa berisi beberapa baris; Word mengabaikan "\n" di dalam teks, jadi pecah jadi baris baru.
 const lines = (text, opts = {}) =>
-  String(text ?? '').split(/\r?\n/).map((ln, i) => run(ln, i ? { ...opts, break: 1 } : opts));
+  String(text ?? '').split(/\r?\n|\u000B/).map((ln, i) => run(ln, i ? { ...opts, break: 1 } : opts));
 
 const para = (children, opts = {}) =>
   new Paragraph({

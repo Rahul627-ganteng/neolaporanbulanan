@@ -128,7 +128,8 @@ export default function Dashboard({ go }) {
                     <div className="flex shrink-0 items-center gap-2">
                       {ung > 0 && <Badge tone="brand" icon={Star}>{ung}</Badge>}
                       <Badge tone={STATE_META[st].tone}>{STATE_META[st].label}</Badge>
-                      {isAdmin && (
+                      {isAdmin && r.softfile_manual && <Badge tone="muted">hardfile saja</Badge>}
+                      {isAdmin && !r.softfile_manual && (
                         <Button size="sm" variant="ghost" onClick={() => setCard({ report: r, department: d })}>
                           Kartu
                         </Button>

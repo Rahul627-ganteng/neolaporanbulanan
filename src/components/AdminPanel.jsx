@@ -402,6 +402,7 @@ export default function AdminPanel() {
     ? { label: `${HIJRI_MONTHS[prevCycle.hijri_month - 1]} ${prevCycle.hijri_year}`, pct: Math.round((prevActive.filter((r) => r.submitted_at).length / total) * 100) }
     : null;
 
+  const hardOnly = submitted.filter((r) => r.softfile_manual).length;
   const tepat = activeReports.filter((r) => reportState(r, viewCycle, today) === 'tepat').length;
   const kendalaTop = KENDALA_CATEGORIES.map((c) => ({ c, n: submitted.flatMap((r) => r.kendala || []).filter((k) => k.kategori === c.key).length })).sort((a, b) => b.n - a.n)[0];
   const ung = submitted.flatMap((r) => r.programs || []).filter((p) => p.kategori === 'unggulan').length;
@@ -411,7 +412,7 @@ export default function AdminPanel() {
       <section className="rounded-[14px] border border-line bg-white px-5 py-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">Ringkasan eksekutif · {cycleLabel(viewCycle)}</p>
         <p className="mt-1.5 max-w-[75ch] font-serif text-[18px] leading-relaxed text-ink text-pretty">
-          {submitted.length} dari {total} bagian ({Math.round((submitted.length / total) * 100)}%) telah menginput softfile, {tepat} di antaranya tepat waktu.
+          {submitted.length} dari {total} bagian ({Math.round((submitted.length / total) * 100)}%) telah melapor, {tepat} di antaranya tepat waktu{hardOnly ? ` (${hardOnly} baru menyerahkan hardfile)` : ''}.
           {kendalaTop?.n ? ` Kendala terbanyak berasal dari ${kendalaTop.c.label.toLowerCase()} (${kendalaTop.n} catatan).` : ''}
           {` ${ung} Program Unggulan direncanakan untuk ${nextMonthLabel(viewCycle)}.`}
           {prevStats ? ` Bulan lalu ${prevStats.pct}% bagian melapor.` : ''}

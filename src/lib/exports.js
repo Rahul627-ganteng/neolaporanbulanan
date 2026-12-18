@@ -24,8 +24,10 @@ async function assetBytes(url) {
 // ---------------------------------------------------------------- CSV
 export function toCSV(header, rows) {
   const esc = (v) => {
-    const s = v == null ? '' : String(v);
-    return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    let s = v == null ? '' : String(v);
+    // Isian bagian yang diawali = + - @ akan dijalankan Excel sebagai rumus; jadikan teks.
+    if (typeof v === 'string' && /^[=+@\t\r]|^-./.test(s)) s = `'${s}`;
+    return /[",\r\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const body = [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
   return '﻿' + body; // BOM agar Excel membaca UTF-8
