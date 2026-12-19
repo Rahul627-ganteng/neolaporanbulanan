@@ -213,6 +213,15 @@ export function parseDelimited(text) {
   return rows.map((r) => r.map((c) => c.trim())).filter((r) => r.some(Boolean));
 }
 
+// Nilai angka apa adanya di XML: ekspor Google Sheets menulis 1 sebagai "1.0" dan
+// nomor WA sebagai "8.123456789E10". Tanpa ini titik & eksponennya terbaca sebagai angka.
+function plainNumber(v) {
+  const s = String(v ?? '').trim();
+  if (!/^-?\d+(\.\d+)?(E[+-]?\d+)?$/i.test(s) || !/[.E]/i.test(s)) return s;
+  const n = Number(s);
+  return Number.isFinite(n) ? String(n) : s;
+}
+
 export async function parseXlsx(file) {
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const xml = (path) => zip.file(path)?.async('string');
@@ -232,6 +241,7 @@ export async function parseXlsx(file) {
       let v = '';
       if (t === 's') v = shared[Number(c.querySelector('v')?.textContent)] ?? '';
       else if (t === 'inlineStr') v = [...c.querySelectorAll('t')].map((x) => x.textContent).join('');
+      else if (!t || t === 'n') v = plainNumber(c.querySelector('v')?.textContent);
       else v = c.querySelector('v')?.textContent ?? '';
       row[colIndex(c.getAttribute('r'))] = String(v).trim();
     });
@@ -282,7 +292,9 @@ function mapRows(table, departments) {
     ['ketua_wa', 'sekretaris_wa'].forEach((k) => {
       if (mapping[k] == null || !get(k)) return;
       const n = normalizeWa(get(k));
-      if (/^62\d{8,13}$/.test(n)) next[k] = n;
+      // "8,12346E+11": Excel/CSV sudah membulatkan nomornya, digit aslinya hilang.
+      const rounded = /^\d+([.,]\d+)?E\+?\d+$/i.test(get(k));
+      if (!rounded && /^62\d{8,13}$/.test(n)) next[k] = n;
       else waIssues.push(`${k === 'ketua_wa' ? 'WA Ketua' : 'WA Sekretaris'} "${get(k)}" tidak valid`);
     });
     const changed = ['ketua_nama', 'ketua_wa', 'sekretaris_nama', 'sekretaris_wa', 'pembimbing_nama'].filter(

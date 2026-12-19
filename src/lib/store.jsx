@@ -252,9 +252,15 @@ export function StoreProvider({ children }) {
     }, null),
     importDepartments: (rows) => run(async () => {
       let n = 0;
-      for (const d of rows) {
-        await adapter.saveDepartment(d);
-        n += 1;
+      try {
+        for (const d of rows) {
+          await adapter.saveDepartment(d);
+          n += 1;
+        }
+      } catch (e) {
+        // Terhenti di tengah: baris yang sudah tersimpan tetap ditampilkan.
+        if (n) await refreshBase().catch(() => {});
+        throw e;
       }
       await refreshBase();
       return n;
