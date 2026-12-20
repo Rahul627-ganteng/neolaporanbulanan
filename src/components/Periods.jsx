@@ -379,7 +379,7 @@ export default function Periods({ onOpenCycle }) {
         >
           <div className="flex flex-col gap-3">
             {[['start_date', 'Mulai'], ['end_date', 'Akhir'], ['input_open_date', 'Input laporan dibuka (bawaan tgl 20)'], ['deadline_date', 'Tenggat (tgl 5)']].map(([k, l]) => (
-              <Field key={k} label={l} hint={k === 'input_open_date' ? `${formatHijri(editDates[k])} · ${formatGregorian(editDates[k], true)}` : formatGregorian(editDates[k], true)}>
+              <Field key={k} label={l} hint={k === 'input_open_date' && editDates[k] ? `${formatHijri(editDates[k])} · ${formatGregorian(editDates[k], true)}` : editDates[k] ? formatGregorian(editDates[k], true) : ''}>
                 <Input id={`ed-${k}`} type="date" value={editDates[k]} onChange={(e) => setEditDates((x) => ({ ...x, [k]: e.target.value }))} />
               </Field>
             ))}
