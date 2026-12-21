@@ -183,10 +183,23 @@ export function StoreProvider({ children }) {
   // Mode Demo selalu admin; saat mencoba akun bagian, tampilan berubah menjadi tampilan bagian.
   const isAdmin = Boolean(session?.isAdmin) && !(adapter?.mode === 'demo' && bagian);
 
+  // Keluar atau sesi dicabut/kedaluwarsa: isi laporan & kontak bagian dari jalur token
+  // ikut dibuang agar tidak terbaca di formulir publik pada peramban yang sama.
   const dropBagian = useCallback(() => {
+    const id = bagian?.department.id;
     clearBagianSession();
     setBagian(null);
-  }, []);
+    if (id && !isAdmin) {
+      setDepartmentData((m) => {
+        if (!m[id]) return m;
+        const next = { ...m };
+        delete next[id];
+        return next;
+      });
+      setTeachers(null);
+      setPembimbingOptions(null);
+    }
+  }, [bagian, isAdmin]);
 
   /** Data dasbor satu bagian: lewat token sesi bagian, atau jalur admin. */
   const loadDepartmentData = useCallback(
@@ -365,15 +378,11 @@ export function StoreProvider({ children }) {
       const token = bagian?.token;
       const id = bagian?.department.id;
       dropBagian();
-      if (id) setDepartmentData((m) => {
+      if (id && isAdmin) setDepartmentData((m) => {
         const next = { ...m };
         delete next[id];
         return next;
       });
-      if (!isAdmin) {
-        setTeachers(null);
-        setPembimbingOptions(null);
-      }
       if (token) await adapter.departmentLogout(token).catch(() => {});
     }, 'Anda telah keluar dari akun bagian.'),
     bagianSetup: (profile, newCode) => run(async () => {
