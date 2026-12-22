@@ -83,9 +83,11 @@ Deno.serve(async (req) => {
         user = data.user;
       }
       // Trigger on_admin_email_added memberi hak admin ke akun dengan email ini.
+      // Catatan kosong tidak menimpa catatan admin yang sudah terdaftar.
+      const catatan = String(body.catatan ?? '').trim();
       const { error: insErr } = await db
         .from('app_admin_emails')
-        .upsert({ email, catatan: (body.catatan ?? '').trim() || null }, { onConflict: 'email' });
+        .upsert(catatan ? { email, catatan } : { email }, { onConflict: 'email' });
       if (insErr) throw insErr;
       return json({ email, created: Boolean(password), password });
     }
