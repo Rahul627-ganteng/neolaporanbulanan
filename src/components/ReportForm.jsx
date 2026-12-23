@@ -226,6 +226,26 @@ export default function ReportForm({ go }) {
 
   // Rapikan teks (dengan pembatalan).
   const [tidyUndo, setTidyUndo] = useState(null);
+
+  // Formulir selalu terpasang (tab hanya disembunyikan): saat admin keluar atau sesi bagian
+  // berakhir/berganti, isi laporan yang dimuat lewat hak akses itu (revisi, laporan terkirim,
+  // kartu "terkirim") dibuang agar tidak terbaca di formulir publik pada peramban yang sama.
+  const accessKey = isAdmin ? 'admin' : ownId ? `bagian:${ownId}` : 'publik';
+  const prevAccess = useRef(accessKey);
+  useEffect(() => {
+    const before = prevAccess.current;
+    prevAccess.current = accessKey;
+    if (before === accessKey || before === 'publik') return;
+    setForm(emptyForm(defaultCycle));
+    setSwitched(null);
+    setRevising(null);
+    setTidyUndo(null);
+    setDone(null);
+    setProblems(null);
+    setConfirmWarn(false);
+    autoPick.current = '';
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessKey]);
   const runTidy = () => {
     const { form: next, changes } = tidyReport(form);
     if (!changes) {
