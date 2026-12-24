@@ -290,16 +290,25 @@ export default function ReportForm({ go }) {
       try {
         const progs = await actions.previousPrograms({ cycleId: cycle.id, departmentId: form.department_id, secret });
         if (off) return;
+        const list = (progs || []).map((p) => {
+          const old = saved.find((e) => e.judul === p.judul);
+          return { judul: p.judul, kategori: p.kategori, target: p.target || '', status: old?.status || '', catatan: old?.catatan || '' };
+        });
+        // Evaluasi tersimpan yang judul programnya tidak lagi ditemukan (program bulan lalu direvisi)
+        // tetap dibawa agar tidak terhapus diam-diam saat laporan diperbarui/direvisi.
+        const kept = saved.filter((e) => e.status && !list.some((x) => x.judul === e.judul)).map((e) => ({ ...e, target: e.target || '', catatan: e.catatan || '' }));
         setForm((f) => ({
           ...f,
-          evaluasi: (progs || []).map((p) => {
-            const old = f.evaluasi.find((e) => e.judul === p.judul) || saved.find((e) => e.judul === p.judul);
-            return { judul: p.judul, kategori: p.kategori, target: p.target || '', status: old?.status || '', catatan: old?.catatan || '' };
+          evaluasi: [...list, ...kept].map((e) => {
+            const cur = f.evaluasi.find((x) => x.judul === e.judul);
+            return cur ? { ...e, status: cur.status, catatan: cur.catatan } : e;
           }),
         }));
       } catch {
         if (off) return;
-        setForm((f) => (f.evaluasi.length ? { ...f, evaluasi: [] } : f));
+        // Gagal memuat program bulan lalu: evaluasi yang sudah tersimpan dipertahankan (bukan dikosongkan).
+        const kept = saved.filter((e) => e.status).map((e) => ({ ...e, target: e.target || '', catatan: e.catatan || '' }));
+        setForm((f) => ({ ...f, evaluasi: kept }));
         if (!isAdmin && !asBagian) setEvalHint('Kode akses belum sesuai, jadi program bulan lalu belum bisa ditampilkan.');
       }
     }, isAdmin || asBagian ? 0 : 450);
