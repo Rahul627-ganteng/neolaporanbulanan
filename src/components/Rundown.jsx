@@ -320,7 +320,9 @@ export default function Rundown() {
             </p>
             {settledCount > 0 && <p>{settledCount} pengingat disembunyikan karena laporannya sudah masuk atau bagiannya nonaktif.</p>}
             <div className="flex flex-wrap gap-2">
-              {actions.runCron && (
+              {/* Edge Function selalu bekerja pada bulan AKTIF; di bulan arsip yang sedang dilihat
+                  tombol ini akan mengisi antrean bulan lain (hasilnya tak tampil di sini). */}
+              {actions.runCron && viewCycle.status === 'aktif' && (
                 <Button size="sm" icon={Zap} busy={busy === 'cron'} onClick={async () => {
                   setBusy('cron');
                   try {
