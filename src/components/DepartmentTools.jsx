@@ -222,6 +222,26 @@ function plainNumber(v) {
   return Number.isFinite(n) ? String(n) : s;
 }
 
+// Lembar pertama menurut urutan tab di workbook.xml (nama berkasnya tidak selalu sheet1.xml,
+// mis. setelah lembar dipindah urutannya di Excel).
+async function firstSheetPath(zip, xml, dom) {
+  try {
+    const wb = await xml('xl/workbook.xml');
+    const rels = await xml('xl/_rels/workbook.xml.rels');
+    if (!wb || !rels) return null;
+    const sheet = dom(wb).getElementsByTagNameNS('*', 'sheet')[0];
+    const rid = sheet && [...sheet.attributes].find((a) => a.localName === 'id' && /relationships/.test(a.namespaceURI || a.name))?.value;
+    if (!rid) return null;
+    const rel = [...dom(rels).getElementsByTagNameNS('*', 'Relationship')].find((r) => r.getAttribute('Id') === rid);
+    const target = rel?.getAttribute('Target');
+    if (!target) return null;
+    const path = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`;
+    return zip.file(path) ? path : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function parseXlsx(file) {
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const xml = (path) => zip.file(path)?.async('string');
@@ -229,7 +249,8 @@ export async function parseXlsx(file) {
   const shared = [];
   const ss = await xml('xl/sharedStrings.xml');
   if (ss) dom(ss).querySelectorAll('si').forEach((si) => shared.push([...si.querySelectorAll('t')].map((t) => t.textContent).join('')));
-  const sheetPath = Object.keys(zip.files).filter((p) => /^xl\/worksheets\/sheet\d+\.xml$/.test(p)).sort()[0];
+  const sheetPath = (await firstSheetPath(zip, xml, dom)) ||
+    Object.keys(zip.files).filter((p) => /^xl\/worksheets\/sheet\d+\.xml$/.test(p)).sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]))[0];
   if (!sheetPath) throw new Error('Lembar kerja tidak ditemukan di berkas Excel.');
   const doc = dom(await xml(sheetPath));
   const colIndex = (ref) => [...ref.replace(/\d+/g, '')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
@@ -237,13 +258,15 @@ export async function parseXlsx(file) {
   doc.querySelectorAll('sheetData > row').forEach((r) => {
     const row = [];
     r.querySelectorAll('c').forEach((c) => {
+      // Atribut r (mis. "B3") boleh tidak ditulis: sel itu berada tepat setelah sel sebelumnya.
+      const ref = c.getAttribute('r');
       const t = c.getAttribute('t');
       let v = '';
       if (t === 's') v = shared[Number(c.querySelector('v')?.textContent)] ?? '';
       else if (t === 'inlineStr') v = [...c.querySelectorAll('t')].map((x) => x.textContent).join('');
       else if (!t || t === 'n') v = plainNumber(c.querySelector('v')?.textContent);
       else v = c.querySelector('v')?.textContent ?? '';
-      row[colIndex(c.getAttribute('r'))] = String(v).trim();
+      row[ref ? colIndex(ref) : row.length] = String(v).trim();
     });
     if (row.some(Boolean)) out.push(Array.from(row, (x) => x ?? ''));
   });
