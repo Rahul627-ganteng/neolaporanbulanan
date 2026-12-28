@@ -43,7 +43,7 @@ export function OpenCycleModal({ open, onClose }) {
     }
   }, [open, suggestion.month, suggestion.year]);
   useEffect(() => {
-    if (month && year > 1400) setDates(rangeOf(Number(month), Number(year)));
+    if (month && year >= 1440 && year <= 1600) setDates(rangeOf(Number(month), Number(year)));
   }, [month, year]);
 
   if (!open) return null;
@@ -54,7 +54,9 @@ export function OpenCycleModal({ open, onClose }) {
   const sentIds = new Set((activeReps || []).filter((r) => r.submitted_at).map((r) => r.department_id));
   const pending = activeReps ? activeDepartments.filter((d) => !sentIds.has(d.id)).length : '…';
   const masehi = masehiLabelFor(dates.start, dates.end);
-  const valid = !exists && dates.start && dates.end && dates.deadline && dates.deadline > dates.end && dates.end >= dates.start && dates.open && dates.open <= dates.deadline;
+  // Tahun yang sedang diketik (mis. "144") tidak menghitung ulang tanggal; jangan izinkan simpan dengan tanggal basi.
+  const yearOk = Number.isInteger(Number(year)) && Number(year) >= 1440 && Number(year) <= 1600;
+  const valid = yearOk && !exists && dates.start && dates.end && dates.deadline && dates.deadline > dates.end && dates.end >= dates.start && dates.open && dates.open <= dates.deadline;
 
   const confirm = async () => {
     setBusy(true);
@@ -136,6 +138,7 @@ export function OpenCycleModal({ open, onClose }) {
         <p className="text-[12.5px] text-muted">
           Tanggal dihitung dari kalender Umm al-Qura dan dapat disesuaikan dengan penetapan awal bulan Kemenag/pondok.
         </p>
+        {!yearOk && <Callout tone="error">Tahun Hijriah harus 1440–1600.</Callout>}
         {exists ? (
           <Callout tone="error">Periode {HIJRI_MONTHS[month - 1]} {year} H sudah pernah dibuka. Pilih bulan lain.</Callout>
         ) : (
@@ -145,7 +148,9 @@ export function OpenCycleModal({ open, onClose }) {
               {activate && activeCycle && <li>{cycleLabel(activeCycle)} diarsipkan; {pending} bagian yang belum lapor masih bisa mengirim sampai {deadlineText(activeCycle)}.</li>}
               {!activate && activeCycle && <li>{cycleLabel(activeCycle)} tetap menjadi bulan aktif.</li>}
               <li>{activeDepartments.length} status pelaporan baru dibuat dengan status belum lapor.</li>
-              <li>Bagian baru bisa mengirim laporan bulan ini mulai {formatGregorian(dates.open, true)}, dan hanya setelah laporan bulan sebelumnya terkirim.</li>
+              {adminOnly
+                ? <li>Hanya admin yang bisa menginput laporan bulan ini (bisa dibuka untuk bagian dari tabel).</li>
+                : <li>Bagian baru bisa mengirim laporan bulan ini mulai {formatGregorian(dates.open, true)}, dan hanya setelah laporan bulan sebelumnya terkirim.</li>}
               <li>Rundown minggu 1–4 dihitung ulang dari tanggal mulai.</li>
             </ul>
           </Callout>
