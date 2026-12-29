@@ -405,14 +405,17 @@ export default function BagianDashboard({ go }) {
   const ownId = bagian?.department.id || null;
   const deptId = isAdmin ? dashboardDeptId || ownId || activeDepartments[0]?.id : ownId;
   const data = deptId ? departmentData[deptId] : null;
-  const [err, setErr] = useState('');
+  // Galat muat diikat ke bagian yang dimuat: tidak terbawa saat admin berpindah bagian.
+  const [loadErr, setLoadErr] = useState(null);
+  const err = loadErr && loadErr.id === deptId ? loadErr.msg : '';
   const [busy, setBusy] = useState('');
 
   // Muat ulang bila data bagian belum ada (pertama kali, setelah login pertama, atau setelah disegarkan).
   useEffect(() => {
     if (!deptId || data) return;
-    setErr('');
-    actions.loadDepartmentData(deptId).catch((e) => setErr(e.message || String(e)));
+    const id = deptId;
+    setLoadErr((x) => (x && x.id === id ? null : x));
+    actions.loadDepartmentData(id).catch((e) => setLoadErr({ id, msg: e.message || String(e) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deptId, data, bagian?.perlu_setup]);
 
