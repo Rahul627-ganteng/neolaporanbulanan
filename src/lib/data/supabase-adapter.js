@@ -41,9 +41,10 @@ export function createSupabaseAdapter() {
       isAdmin = false;
       return null;
     }
-    const { data } = await sb.rpc('is_admin');
+    const { data, error } = await sb.rpc('is_admin');
     isAdmin = data === true;
-    return { email: session.user.email, isAdmin };
+    // Galat pemeriksaan (jaringan/JWT) dibedakan dari "bukan admin" agar pesan login tidak menyesatkan.
+    return { email: session.user.email, isAdmin, checkError: error ? error.message : null };
   }
 
   return {
@@ -69,6 +70,8 @@ export function createSupabaseAdapter() {
       const info = await sessionInfo(data.session);
       if (!info?.isAdmin) {
         await sb.auth.signOut();
+        isAdmin = false;
+        if (info?.checkError) throw new Error(`Status admin gagal diperiksa (${info.checkError}). Coba masuk lagi.`);
         throw new Error('Akun ini belum terdaftar sebagai admin portal.');
       }
       return info;
